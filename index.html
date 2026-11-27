@@ -1,0 +1,1428 @@
+```html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Inferno Jump: Lompatan Neraka</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #090202;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        .font-inferno {
+            font-family: 'Cinzel', serif;
+        }
+
+        /* Bingkai Game Responsif */
+        #game-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 480px;
+            height: 100%;
+            max-height: 860px;
+            background: #140303;
+            box-shadow: 0 0 50px rgba(239, 68, 68, 0.35), inset 0 0 20px rgba(0, 0, 0, 0.9);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        @media (min-width: 640px) {
+            #game-wrapper {
+                height: 92vh;
+                border-radius: 24px;
+                border: 2px solid rgba(249, 115, 22, 0.4);
+            }
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Tombol Kontrol Layar Sentuh (Bawah Layar) */
+        .control-btn {
+            background: linear-gradient(180deg, rgba(220, 38, 38, 0.35) 0%, rgba(127, 29, 29, 0.65) 100%);
+            border: 1.5px solid rgba(251, 146, 60, 0.5);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(4px);
+            transition: transform 0.08s ease, background 0.1s ease;
+        }
+
+        .control-btn:active, .control-btn.pressed {
+            transform: scale(0.93);
+            background: linear-gradient(180deg, rgba(249, 115, 22, 0.6) 0%, rgba(185, 28, 28, 0.85) 100%);
+            border-color: #fde047;
+        }
+
+        /* Tombol Aksi Utama */
+        .btn-fire {
+            background: linear-gradient(135deg, #ef4444 0%, #ea580c 50%, #b91c1c 100%);
+            border: 2px solid #fdba74;
+            box-shadow: 0 6px 25px rgba(239, 68, 68, 0.55), inset 0 2px 4px rgba(255, 255, 255, 0.4);
+            transition: all 0.15s ease;
+        }
+
+        .btn-fire:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(249, 115, 22, 0.75);
+        }
+
+        .btn-fire:active {
+            transform: scale(0.96);
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { text-shadow: 0 0 12px rgba(239, 68, 68, 0.8), 0 0 24px rgba(249, 115, 22, 0.6); }
+            50% { text-shadow: 0 0 20px rgba(253, 224, 71, 0.9), 0 0 36px rgba(239, 68, 68, 0.9); }
+        }
+
+        .title-glow {
+            animation: pulseGlow 2.5s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-wrapper">
+        <!-- Canvas Utama Permainan -->
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- HUD Atas (Skor, Rekor, Mute) -->
+        <div class="absolute top-0 left-0 right-0 p-4 flex items-start justify-between pointer-events-none z-10">
+            <!-- Skor Saat Ini -->
+            <div class="bg-black/60 backdrop-blur-md border border-orange-500/40 rounded-2xl px-3.5 py-2 shadow-lg">
+                <div class="text-[10px] uppercase tracking-widest text-orange-400 font-bold">Ketinggian</div>
+                <div id="hud-score" class="text-2xl font-extrabold text-white leading-none mt-0.5">0 m</div>
+            </div>
+
+            <!-- Kanan: Rekor & Tombol Suara -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <div class="bg-black/60 backdrop-blur-md border border-red-500/40 rounded-2xl px-3 py-2 text-right shadow-lg">
+                    <div class="text-[10px] uppercase tracking-widest text-amber-400 font-bold">🏆 Rekor</div>
+                    <div id="hud-highscore" class="text-sm font-extrabold text-white leading-none mt-1">0 m</div>
+                </div>
+
+                <button id="btn-mute" aria-label="Suara" class="p-3 rounded-2xl bg-black/60 backdrop-blur-md border border-orange-500/40 text-orange-300 hover:text-white hover:border-orange-400 transition shadow-lg">
+                    <svg id="icon-sound-on" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                    </svg>
+                    <svg id="icon-sound-off" class="w-5 h-5 hidden text-red-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Panel Kontrol Sentuh di Bagian Bawah -->
+        <div id="touch-controls" class="absolute bottom-4 left-4 right-4 flex items-center justify-between gap-3 z-10">
+            <!-- Tombol Kiri -->
+            <button id="btn-left" class="control-btn flex-1 py-4 rounded-2xl flex items-center justify-center text-white active:scale-95">
+                <svg class="w-8 h-8 text-orange-200" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                </svg>
+            </button>
+
+            <!-- Tombol Dash / Lompat Ganda Udara -->
+            <button id="btn-boost" class="control-btn px-5 py-4 rounded-2xl flex flex-col items-center justify-center text-amber-300 relative overflow-hidden">
+                <span class="text-lg leading-none">🔥</span>
+                <span id="boost-label" class="text-[10px] font-extrabold uppercase tracking-wider mt-1">Lompat Api</span>
+                <div id="boost-cooldown-bar" class="absolute bottom-0 left-0 h-1 bg-amber-400 w-full transition-all"></div>
+            </button>
+
+            <!-- Tombol Kanan -->
+            <button id="btn-right" class="control-btn flex-1 py-4 rounded-2xl flex items-center justify-center text-white active:scale-95">
+                <svg class="w-8 h-8 text-orange-200" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- OVERLAY LAYAR MULAI (START SCREEN)             -->
+        <!-- ============================================== -->
+        <div id="start-overlay" class="absolute inset-0 bg-black/75 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-20">
+            <div class="w-full max-w-sm bg-gradient-to-b from-red-950/90 to-black/95 border-2 border-orange-500/50 rounded-3xl p-6 shadow-2xl space-y-5">
+                <!-- Preview Karakter Canvas Mini -->
+                <div class="mx-auto w-24 h-24 rounded-full bg-gradient-to-b from-orange-600/30 to-red-950/80 border border-orange-400/50 flex items-center justify-center shadow-inner">
+                    <canvas id="previewCanvas" width="90" height="90"></canvas>
+                </div>
+
+                <div>
+                    <span class="px-3 py-1 rounded-full bg-orange-500/20 border border-orange-400/40 text-orange-300 text-[11px] font-bold uppercase tracking-widest">
+                        Tantangan Dunia Bawah
+                    </span>
+                    <h1 class="font-inferno text-3xl sm:text-4xl font-black text-white mt-2 tracking-wide title-glow">
+                        INFERNO JUMP
+                    </h1>
+                    <p class="text-xs sm:text-sm text-orange-200/80 mt-2 leading-relaxed">
+                        Lompat memanjat tebing magma setinggi mungkin! Hindari bola api terbang dan jangan sampai jatuh ke lautan lava mendidih.
+                    </p>
+                </div>
+
+                <!-- Legenda Pijakan -->
+                <div class="bg-black/50 rounded-2xl p-3.5 border border-red-900/60 text-left space-y-2 text-xs text-stone-300">
+                    <div class="font-bold text-orange-400 uppercase tracking-wider text-[10px]">Panduan Pijakan & Kontrol:</div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-4 h-2.5 rounded bg-stone-600 border border-orange-500 inline-block shrink-0"></span>
+                        <span><strong>Batu Magma:</strong> Pijakan kokoh standar</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-4 h-2.5 rounded bg-amber-900 border border-dashed border-amber-400 inline-block shrink-0"></span>
+                        <span><strong>Batu Retak:</strong> Hancur setelah 1x diinjak</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-4 h-2.5 rounded bg-gradient-to-r from-yellow-400 to-red-500 inline-block shrink-0"></span>
+                        <span><strong>Kawah Sembur:</strong> Melontarkanmu super tinggi!</span>
+                    </div>
+                    <div class="pt-1 border-t border-red-900/50 text-[11px] text-orange-200/70">
+                        ⌨️ <strong>A / D</strong> atau <strong>Panah</strong> untuk gerak &bull; <strong>Spasi</strong> untuk Lompat Api di udara
+                    </div>
+                </div>
+
+                <button id="btn-start-game" class="btn-fire w-full py-4 rounded-2xl text-white font-inferno font-black text-lg tracking-wider uppercase cursor-pointer">
+                    Mulai Memanjat 🔥
+                </button>
+            </div>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- OVERLAY GAME OVER                              -->
+        <!-- ============================================== -->
+        <div id="gameover-overlay" class="hidden absolute inset-0 bg-black/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center z-20">
+            <div class="w-full max-w-sm bg-gradient-to-b from-red-950/95 to-black border-2 border-red-500/60 rounded-3xl p-6 shadow-2xl space-y-5">
+                <div class="text-5xl animate-bounce">💀🔥</div>
+                
+                <div>
+                    <h2 class="font-inferno text-3xl font-black text-red-500 tracking-wide">
+                        TERBAKAR LAVA!
+                    </h2>
+                    <p id="gameover-reason" class="text-xs sm:text-sm text-orange-200/80 mt-1">
+                        Kamu terjatuh ke dalam kawah api neraka.
+                    </p>
+                </div>
+
+                <!-- Kotak Skor Akhir -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-black/60 border border-orange-500/30 rounded-2xl p-3.5">
+                        <div class="text-[10px] uppercase tracking-wider text-orange-400 font-bold">Ketinggian</div>
+                        <div id="final-score" class="text-2xl font-extrabold text-white mt-1">0 m</div>
+                    </div>
+                    <div class="bg-black/60 border border-amber-500/30 rounded-2xl p-3.5">
+                        <div class="text-[10px] uppercase tracking-wider text-amber-400 font-bold">Rekor Terbaik</div>
+                        <div id="final-highscore" class="text-2xl font-extrabold text-amber-300 mt-1">0 m</div>
+                    </div>
+                </div>
+
+                <div id="new-record-banner" class="hidden py-1.5 px-3 rounded-full bg-amber-500/20 border border-amber-400 text-amber-300 text-xs font-bold">
+                    🏆 REKOR KETINGGIAN BARU!
+                </div>
+
+                <button id="btn-restart-game" class="btn-fire w-full py-4 rounded-2xl text-white font-inferno font-black text-lg tracking-wider uppercase cursor-pointer">
+                    Main Lagi 🔥
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * INFERNO JUMP - ENGINE GAME LOMPAT NERAKA (SINGLE FILE HTML5 CANVAS)
+         * ============================================================================
+         */
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const previewCanvas = document.getElementById('previewCanvas');
+        const previewCtx = previewCanvas.getContext('2d');
+
+        // Elemen UI
+        const hudScore = document.getElementById('hud-score');
+        const hudHighScore = document.getElementById('hud-highscore');
+        const startOverlay = document.getElementById('start-overlay');
+        const gameoverOverlay = document.getElementById('gameover-overlay');
+        const gameoverReason = document.getElementById('gameover-reason');
+        const finalScoreEl = document.getElementById('final-score');
+        const finalHighScoreEl = document.getElementById('final-highscore');
+        const newRecordBanner = document.getElementById('new-record-banner');
+        const boostCooldownBar = document.getElementById('boost-cooldown-bar');
+        const boostLabel = document.getElementById('boost-label');
+
+        // ============================================================================
+        // 1. SISTEM AUDIO SINTETIS (WEB AUDIO API)
+        // ============================================================================
+        class InfernoAudio {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playJump() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(580, now + 0.16);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.16);
+            }
+
+            playSpringBoost() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(260, now);
+                osc.frequency.exponentialRampToValueAtTime(980, now + 0.35);
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.35);
+            }
+
+            playCrack() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(160, now);
+                osc.frequency.exponentialRampToValueAtTime(55, now + 0.14);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.14);
+            }
+
+            playFireDash() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(340, now);
+                osc.frequency.exponentialRampToValueAtTime(760, now + 0.22);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.22);
+            }
+
+            playGameOver() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const freqs = [300, 240, 180, 110];
+                freqs.forEach((f, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(f, now + idx * 0.12);
+                    gain.gain.setValueAtTime(0.15, now + idx * 0.12);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.25);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.12);
+                    osc.stop(now + idx * 0.12 + 0.25);
+                });
+            }
+        }
+
+        const audio = new InfernoAudio();
+
+        // ============================================================================
+        // 2. MENGGAMBAR KARAKTER UTAMA (SESUAI GAMBAR REFERENSI)
+        // Figur merah tua 3D glossy, bertanduk 2, alis hitam tebal menukik tajam,
+        // mata hitam garang, dan seringai gigi putih rapat miring ke kanan atas.
+        // ============================================================================
+        function drawDemonCharacter(targetCtx, x, y, width, height, vx, vy, squashX = 1, squashY = 1) {
+            targetCtx.save();
+            targetCtx.translate(x + width / 2, y + height / 2);
+            
+            // Sedikit miring mengikuti arah gerak horizontal
+            const tilt = Math.max(-0.22, Math.min(0.22, vx * 0.03));
+            targetCtx.rotate(tilt);
+            targetCtx.scale(squashX, squashY);
+
+            const headRadius = width * 0.36;
+            const headY = -height * 0.14;
+
+            // --- AURA API DI BELAKANG KARAKTER SAAT MELUNCUR CEPAT ---
+            if (vy < -11) {
+                const auraGrad = targetCtx.createRadialGradient(0, 10, 4, 0, 15, width * 0.9);
+                auraGrad.addColorStop(0, 'rgba(253, 224, 71, 0.9)');
+                auraGrad.addColorStop(0.5, 'rgba(249, 115, 22, 0.6)');
+                auraGrad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+                targetCtx.fillStyle = auraGrad;
+                targetCtx.beginPath();
+                targetCtx.arc(0, 10, width * 0.9, 0, Math.PI * 2);
+                targetCtx.fill();
+            }
+
+            // --- TANGAN / LENGAN KIRI & KANAN ---
+            const armSwing = Math.sin(Date.now() * 0.015) * (vy < 0 ? 0.35 : 0.15);
+            
+            // Lengan Kiri
+            targetCtx.save();
+            targetCtx.translate(-width * 0.32, height * 0.12);
+            targetCtx.rotate(0.45 + armSwing);
+            const armGradL = targetCtx.createLinearGradient(-8, 0, 8, 22);
+            armGradL.addColorStop(0, '#dc2626');
+            armGradL.addColorStop(1, '#450a0a');
+            targetCtx.fillStyle = armGradL;
+            targetCtx.beginPath();
+            targetCtx.roundRect(-6, 0, 12, 22, 6);
+            targetCtx.fill();
+            targetCtx.restore();
+
+            // Lengan Kanan
+            targetCtx.save();
+            targetCtx.translate(width * 0.32, height * 0.12);
+            targetCtx.rotate(-0.45 - armSwing);
+            const armGradR = targetCtx.createLinearGradient(-8, 0, 8, 22);
+            armGradR.addColorStop(0, '#ef4444');
+            armGradR.addColorStop(1, '#450a0a');
+            targetCtx.fillStyle = armGradR;
+            targetCtx.beginPath();
+            targetCtx.roundRect(-6, 0, 12, 22, 6);
+            targetCtx.fill();
+            targetCtx.restore();
+
+            // --- KAKI KECIL DI BAWAH ---
+            const legOffset = vy < 0 ? 4 : 0;
+            targetCtx.fillStyle = '#450a0a';
+            targetCtx.beginPath();
+            targetCtx.roundRect(-width * 0.24, height * 0.32 - legOffset, 11, 14, 5);
+            targetCtx.roundRect(width * 0.24 - 11, height * 0.32 + legOffset * 0.5, 11, 14, 5);
+            targetCtx.fill();
+
+            // --- BADAN / BAHU HUMANOID MERAH TUA 3D ---
+            const bodyGrad = targetCtx.createRadialGradient(-4, height * 0.15, 3, 0, height * 0.22, width * 0.45);
+            bodyGrad.addColorStop(0, '#ef4444');   // Highlight merah terang
+            bodyGrad.addColorStop(0.55, '#991b1b'); // Merah tua utama
+            bodyGrad.addColorStop(1, '#2b0505');    // Bayangan gelap tepi
+            targetCtx.fillStyle = bodyGrad;
+            targetCtx.beginPath();
+            targetCtx.ellipse(0, height * 0.22, width * 0.34, height * 0.22, 0, 0, Math.PI * 2);
+            targetCtx.fill();
+
+            // --- DUA TANDUK MERAH RUNCING DI ATAS KEPALA ---
+            // Tanduk Kiri
+            const hornGradL = targetCtx.createLinearGradient(-headRadius * 0.85, headY - headRadius * 1.35, -headRadius * 0.4, headY - headRadius * 0.5);
+            hornGradL.addColorStop(0, '#7f1d1d');
+            hornGradL.addColorStop(0.5, '#dc2626');
+            hornGradL.addColorStop(1, '#450a0a');
+            targetCtx.fillStyle = hornGradL;
+            targetCtx.beginPath();
+            targetCtx.moveTo(-headRadius * 0.82, headY - headRadius * 0.42);
+            targetCtx.quadraticCurveTo(-headRadius * 0.95, headY - headRadius * 1.05, -headRadius * 0.78, headY - headRadius * 1.32);
+            targetCtx.quadraticCurveTo(-headRadius * 0.52, headY - headRadius * 0.95, -headRadius * 0.42, headY - headRadius * 0.72);
+            targetCtx.closePath();
+            targetCtx.fill();
+
+            // Tanduk Kanan
+            const hornGradR = targetCtx.createLinearGradient(headRadius * 0.85, headY - headRadius * 1.35, headRadius * 0.4, headY - headRadius * 0.5);
+            hornGradR.addColorStop(0, '#7f1d1d');
+            hornGradR.addColorStop(0.5, '#ef4444');
+            hornGradR.addColorStop(1, '#450a0a');
+            targetCtx.fillStyle = hornGradR;
+            targetCtx.beginPath();
+            targetCtx.moveTo(headRadius * 0.82, headY - headRadius * 0.42);
+            targetCtx.quadraticCurveTo(headRadius * 0.95, headY - headRadius * 1.05, headRadius * 0.78, headY - headRadius * 1.32);
+            targetCtx.quadraticCurveTo(headRadius * 0.52, headY - headRadius * 0.95, headRadius * 0.42, headY - headRadius * 0.72);
+            targetCtx.closePath();
+            targetCtx.fill();
+
+            // --- KEPALA BULAT MERAH MENGKILAP (3D SHADED) ---
+            const headGrad = targetCtx.createRadialGradient(
+                -headRadius * 0.25, headY - headRadius * 0.25, headRadius * 0.1,
+                0, headY, headRadius * 1.05
+            );
+            headGrad.addColorStop(0, '#f87171');    // Kilau cahaya 3D
+            headGrad.addColorStop(0.35, '#dc2626'); // Merah cerah
+            headGrad.addColorStop(0.75, '#7f1d1d'); // Merah darah pekat
+            headGrad.addColorStop(1, '#2a0404');    // Kontur gelap
+            
+            targetCtx.fillStyle = headGrad;
+            targetCtx.beginPath();
+            targetCtx.arc(0, headY, headRadius, 0, Math.PI * 2);
+            targetCtx.fill();
+
+            // Bayangan dagu/leher agar kepala tampak menonjol 3D
+            targetCtx.strokeStyle = 'rgba(20, 2, 2, 0.85)';
+            targetCtx.lineWidth = 2;
+            targetCtx.beginPath();
+            targetCtx.arc(0, headY, headRadius * 0.98, 0.2 * Math.PI, 0.8 * Math.PI);
+            targetCtx.stroke();
+
+            // --- EKSPRESI WAJAH GARANG (SESUAI FOTO REFERENSI) ---
+            // 1. Mata Hitam Tajam Menyipit di Bawah Alis
+            targetCtx.fillStyle = '#090202';
+            // Mata Kiri
+            targetCtx.beginPath();
+            targetCtx.ellipse(-headRadius * 0.36, headY - headRadius * 0.08, headRadius * 0.21, headRadius * 0.14, -0.25, 0, Math.PI * 2);
+            targetCtx.fill();
+            // Mata Kanan
+            targetCtx.beginPath();
+            targetCtx.ellipse(headRadius * 0.36, headY - headRadius * 0.08, headRadius * 0.21, headRadius * 0.14, 0.25, 0, Math.PI * 2);
+            targetCtx.fill();
+
+            // Kilau merah menyala sangat halus di dalam mata
+            targetCtx.fillStyle = 'rgba(239, 68, 68, 0.55)';
+            targetCtx.beginPath();
+            targetCtx.arc(-headRadius * 0.34, headY - headRadius * 0.08, headRadius * 0.06, 0, Math.PI * 2);
+            targetCtx.arc(headRadius * 0.34, headY - headRadius * 0.08, headRadius * 0.06, 0, Math.PI * 2);
+            targetCtx.fill();
+
+            // 2. Alis Hitam Tebal Menukik Tajam ke Tengah (Bentuk V Marah)
+            targetCtx.strokeStyle = '#090202';
+            targetCtx.lineCap = 'round';
+            targetCtx.lineWidth = Math.max(3.2, headRadius * 0.17);
+            
+            // Alis Kiri
+            targetCtx.beginPath();
+            targetCtx.moveTo(-headRadius * 0.65, headY - headRadius * 0.45);
+            targetCtx.lineTo(-headRadius * 0.08, headY - headRadius * 0.14);
+            targetCtx.stroke();
+
+            // Alis Kanan
+            targetCtx.beginPath();
+            targetCtx.moveTo(headRadius * 0.65, headY - headRadius * 0.45);
+            targetCtx.lineTo(headRadius * 0.08, headY - headRadius * 0.14);
+            targetCtx.stroke();
+
+            // 3. Mulut Menyeringai Miring dengan Deretan Gigi Putih Rapat (Miring ke Kanan Atas)
+            targetCtx.save();
+            targetCtx.beginPath();
+            // Bentuk menyeringai asimetris: sempit di kiri bawah, lebar terangkat di kanan atas
+            targetCtx.moveTo(-headRadius * 0.42, headY + headRadius * 0.48);
+            targetCtx.quadraticCurveTo(0, headY + headRadius * 0.28, headRadius * 0.48, headY + headRadius * 0.16);
+            targetCtx.quadraticCurveTo(headRadius * 0.56, headY + headRadius * 0.36, headRadius * 0.44, headY + headRadius * 0.48);
+            targetCtx.quadraticCurveTo(0, headY + headRadius * 0.52, -headRadius * 0.42, headY + headRadius * 0.48);
+            targetCtx.closePath();
+
+            // Isi gigi putih bersih
+            targetCtx.fillStyle = '#f8fafc';
+            targetCtx.fill();
+
+            // Garis batas gigi tipis di dalam mulut
+            targetCtx.clip();
+            targetCtx.strokeStyle = '#94a3b8';
+            targetCtx.lineWidth = 1;
+            // Garis horizontal tengah gigi
+            targetCtx.beginPath();
+            targetCtx.moveTo(-headRadius * 0.45, headY + headRadius * 0.42);
+            targetCtx.lineTo(headRadius * 0.55, headY + headRadius * 0.31);
+            targetCtx.stroke();
+            // Garis vertikal pemisah gigi rapat
+            for (let gx = -headRadius * 0.25; gx <= headRadius * 0.45; gx += headRadius * 0.16) {
+                targetCtx.beginPath();
+                targetCtx.moveTo(gx, headY + headRadius * 0.15);
+                targetCtx.lineTo(gx, headY + headRadius * 0.55);
+                targetCtx.stroke();
+            }
+            targetCtx.restore();
+
+            // Garis tepi mulut hitam tebal
+            targetCtx.strokeStyle = '#090202';
+            targetCtx.lineWidth = Math.max(2.2, headRadius * 0.1);
+            targetCtx.beginPath();
+            targetCtx.moveTo(-headRadius * 0.42, headY + headRadius * 0.48);
+            targetCtx.quadraticCurveTo(0, headY + headRadius * 0.28, headRadius * 0.48, headY + headRadius * 0.16);
+            targetCtx.quadraticCurveTo(headRadius * 0.56, headY + headRadius * 0.36, headRadius * 0.44, headY + headRadius * 0.48);
+            targetCtx.quadraticCurveTo(0, headY + headRadius * 0.52, -headRadius * 0.42, headY + headRadius * 0.48);
+            targetCtx.closePath();
+            targetCtx.stroke();
+
+            targetCtx.restore();
+        }
+
+        // Gambar preview karakter di layar awal
+        function renderPreviewCharacter() {
+            previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+            drawDemonCharacter(previewCtx, 13, 10, 64, 72, 0, 0, 1, 1);
+        }
+
+        // ============================================================================
+        // 3. STATE & VARIABEL GAME
+        // ============================================================================
+        let width = 0;
+        let height = 0;
+        let gameState = 'START'; // 'START', 'PLAYING', 'GAMEOVER'
+        let animationFrameId = null;
+
+        let score = 0;
+        let maxElevation = 0;
+        let highScore = parseInt(localStorage.getItem('infernoJump_highScore') || '0', 10);
+
+        // Fisika Pemain
+        const player = {
+            x: 0,
+            y: 0,
+            width: 48,
+            height: 54,
+            vx: 0,
+            vy: 0,
+            speed: 6.2,
+            gravity: 0.42,
+            jumpForce: -12.8,
+            springForce: -21.5,
+            squashX: 1,
+            squashY: 1,
+            boostCooldown: 0,
+            maxBoostCooldown: 180 // 3 detik (60fps)
+        };
+
+        // Kontrol Input
+        const keys = {
+            left: false,
+            right: false
+        };
+
+        // Objek Dunia Game
+        let platforms = [];
+        let fireballs = [];
+        let embers = [];
+        let particles = [];
+        let stalactites = [];
+        let lavaWaveOffset = 0;
+        let lavaHeight = 52;
+
+        // ============================================================================
+        // 4. INISIALISASI UKURAN CANVAS & LATAR BELAKANG
+        // ============================================================================
+        function resizeCanvas() {
+            const wrapper = document.getElementById('game-wrapper');
+            width = wrapper.clientWidth;
+            height = wrapper.clientHeight;
+            canvas.width = width;
+            canvas.height = height;
+
+            initBackgroundElements();
+            if (gameState === 'START') {
+                renderPreviewCharacter();
+                drawFrame();
+            }
+        }
+
+        function initBackgroundElements() {
+            // Partikel bara api (embers) melayang ke atas
+            embers = [];
+            for (let i = 0; i < 45; i++) {
+                embers.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    radius: Math.random() * 2.8 + 1,
+                    vy: -(Math.random() * 1.8 + 0.6),
+                    vx: (Math.random() - 0.5) * 0.8,
+                    alpha: Math.random() * 0.8 + 0.2,
+                    color: Math.random() > 0.4 ? '#fb923c' : '#fde047'
+                });
+            }
+
+            // Siluet stalaktit / tebing vulkanik bergerigi di latar belakang
+            stalactites = [];
+            const spikeCount = 12;
+            const step = width / spikeCount;
+            for (let i = 0; i <= spikeCount; i++) {
+                stalactites.push({
+                    x: i * step,
+                    topLen: 35 + Math.sin(i * 1.7) * 25 + Math.random() * 20,
+                    sideWidth: 25 + Math.cos(i * 2.1) * 15
+                });
+            }
+        }
+
+        // ============================================================================
+        // 5. GENERASI PIJAKAN & RINTANGAN
+        // ============================================================================
+        function createPlatform(y, forceSolid = false) {
+            const platWidth = Math.max(68, Math.min(88, width * 0.21));
+            const platHeight = 16;
+            const x = Math.random() * (width - platWidth - 20) + 10;
+
+            let type = 'solid'; // 'solid', 'cracked', 'moving', 'spring'
+            if (!forceSolid) {
+                const rand = Math.random();
+                const difficultyFactor = Math.min(0.35, score / 4000); // Makin tinggi makin menantang
+
+                if (rand < 0.12) {
+                    type = 'spring'; // Kawah semburan api (boost)
+                } else if (rand < 0.30 + difficultyFactor * 0.4) {
+                    type = 'moving'; // Batu melayang bergerak
+                } else if (rand < 0.48 + difficultyFactor * 0.6) {
+                    type = 'cracked'; // Batu rapuh retak
+                }
+            }
+
+            return {
+                x,
+                y,
+                width: platWidth,
+                height: platHeight,
+                type,
+                vx: type === 'moving' ? (Math.random() > 0.5 ? 2.1 : -2.1) * (1 + Math.min(0.8, score / 3000)) : 0,
+                broken: false,
+                breakAnim: 0
+            };
+        }
+
+        function initGameEntities() {
+            score = 0;
+            maxElevation = 0;
+            hudScore.textContent = '0 m';
+            hudHighScore.textContent = `${highScore} m`;
+
+            platforms = [];
+            fireballs = [];
+            particles = [];
+
+            // Pijakan awal tepat di bawah pemain
+            const startPlatY = height - 140;
+            platforms.push({
+                x: width / 2 - 45,
+                y: startPlatY,
+                width: 90,
+                height: 16,
+                type: 'solid',
+                vx: 0,
+                broken: false,
+                breakAnim: 0
+            });
+
+            // Isi layar ke atas dengan pijakan
+            let currentY = startPlatY - 75;
+            while (currentY > -height) {
+                platforms.push(createPlatform(currentY));
+                currentY -= Math.random() * 25 + 68;
+            }
+
+            // Posisi awal pemain
+            player.x = width / 2 - player.width / 2;
+            player.y = startPlatY - player.height;
+            player.vx = 0;
+            player.vy = player.jumpForce;
+            player.squashX = 1;
+            player.squashY = 1;
+            player.boostCooldown = 0;
+        }
+
+        function spawnFireballEnemy() {
+            // Munculkan rintangan bola api terbang setelah ketinggian > 150m
+            if (score < 150) return;
+            const maxEnemies = score > 800 ? 2 : 1;
+            if (fireballs.length >= maxEnemies) return;
+
+            if (Math.random() < 0.015) {
+                const fromLeft = Math.random() > 0.5;
+                const radius = 14;
+                fireballs.push({
+                    x: fromLeft ? -radius : width + radius,
+                    y: Math.random() * (height * 0.45) + 40,
+                    radius,
+                    vx: (fromLeft ? 1 : -1) * (2.6 + Math.min(2.5, score / 1500)),
+                    angle: 0
+                });
+            }
+        }
+
+        // ============================================================================
+        // 6. EFEK PARTIKEL API & LEDAKAN
+        // ============================================================================
+        function spawnBurstParticles(x, y, color1, color2, count = 14) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 4.5 + 1.5;
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 1,
+                    size: Math.random() * 4 + 2,
+                    life: 1.0,
+                    decay: Math.random() * 0.03 + 0.025,
+                    color: Math.random() > 0.5 ? color1 : color2
+                });
+            }
+        }
+
+        // ============================================================================
+        // 7. UPDATE LOGIKA PERMAINAN (PHYSICS & COLLISION)
+        // ============================================================================
+        function triggerAirFireBoost() {
+            if (gameState !== 'PLAYING') return;
+            if (player.boostCooldown > 0) return;
+
+            player.vy = player.jumpForce * 1.15;
+            player.boostCooldown = player.maxBoostCooldown;
+            player.squashX = 0.78;
+            player.squashY = 1.25;
+            audio.playFireDash();
+            spawnBurstParticles(player.x + player.width / 2, player.y + player.height, '#fde047', '#ef4444', 18);
+        }
+
+        function updateGame() {
+            lavaWaveOffset += 0.06;
+
+            // Update partikel bara latar belakang
+            embers.forEach(e => {
+                e.y += e.vy;
+                e.x += e.vx + Math.sin(Date.now() * 0.003 + e.y * 0.05) * 0.3;
+                if (e.y < -10) {
+                    e.y = height + 10;
+                    e.x = Math.random() * width;
+                }
+            });
+
+            // Update partikel ledakan/percikan
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.12;
+                p.life -= p.decay;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            if (gameState !== 'PLAYING') return;
+
+            // Cooldown Lompat Api Udara
+            if (player.boostCooldown > 0) {
+                player.boostCooldown--;
+                const readyPct = ((player.maxBoostCooldown - player.boostCooldown) / player.maxBoostCooldown) * 100;
+                boostCooldownBar.style.width = `${readyPct}%`;
+                boostCooldownBar.classList.remove('bg-amber-400');
+                boostCooldownBar.classList.add('bg-stone-500');
+                boostLabel.textContent = 'Isi Ulang...';
+            } else {
+                boostCooldownBar.style.width = '100%';
+                boostCooldownBar.classList.remove('bg-stone-500');
+                boostCooldownBar.classList.add('bg-amber-400');
+                boostLabel.textContent = 'Lompat Api';
+            }
+
+            // Gerak Horizontal Pemain
+            if (keys.left && !keys.right) {
+                player.vx = -player.speed;
+            } else if (keys.right && !keys.left) {
+                player.vx = player.speed;
+            } else {
+                player.vx *= 0.82; // Gesekan halus
+            }
+
+            player.x += player.vx;
+
+            // Tembus sisi layar kiri-kanan (wrap around seperti Doodle Jump)
+            if (player.x + player.width < 0) {
+                player.x = width;
+            } else if (player.x > width) {
+                player.x = -player.width;
+            }
+
+            // Gravitasi & Gerak Vertikal
+            player.vy += player.gravity;
+            player.y += player.vy;
+
+            // Kembalikan bentuk squash & stretch perlahan ke normal (1, 1)
+            player.squashX += (1 - player.squashX) * 0.18;
+            player.squashY += (1 - player.squashY) * 0.18;
+
+            // Kamera naik mengikuti pemain saat melewati batas 42% tinggi layar
+            const cameraThreshold = height * 0.42;
+            if (player.y < cameraThreshold) {
+                const diff = cameraThreshold - player.y;
+                player.y = cameraThreshold;
+
+                // Tambah skor ketinggian
+                maxElevation += diff;
+                score = Math.floor(maxElevation / 10);
+                hudScore.textContent = `${score} m`;
+
+                // Geser semua pijakan & musuh ke bawah
+                platforms.forEach(plat => {
+                    plat.y += diff;
+                });
+                fireballs.forEach(fb => {
+                    fb.y += diff;
+                });
+                particles.forEach(p => {
+                    p.y += diff;
+                });
+            }
+
+            // Update Pijakan & Deteksi Injak (Hanya saat pemain jatuh / vy > 0)
+            for (let i = platforms.length - 1; i >= 0; i--) {
+                const plat = platforms[i];
+
+                // Pijakan bergerak
+                if (plat.type === 'moving' && !plat.broken) {
+                    plat.x += plat.vx;
+                    if (plat.x <= 8 || plat.x + plat.width >= width - 8) {
+                        plat.vx *= -1;
+                    }
+                }
+
+                // Animasi hancur untuk pijakan retak
+                if (plat.broken) {
+                    plat.breakAnim += 1;
+                    plat.y += 5;
+                }
+
+                // Cek tabrakan kaki pemain dengan permukaan atas pijakan
+                if (!plat.broken && player.vy > 0) {
+                    const footY = player.y + player.height;
+                    const prevFootY = footY - player.vy;
+                    const hitBoxLeft = player.x + 10;
+                    const hitBoxRight = player.x + player.width - 10;
+
+                    if (
+                        hitBoxRight > plat.x &&
+                        hitBoxLeft < plat.x + plat.width &&
+                        prevFootY <= plat.y + 8 &&
+                        footY >= plat.y
+                    ) {
+                        if (plat.type === 'cracked') {
+                            // Pijakan retak hancur saat diinjak!
+                            plat.broken = true;
+                            audio.playCrack();
+                            spawnBurstParticles(plat.x + plat.width / 2, plat.y, '#d97706', '#78350f', 12);
+                            // Tetap beri pantulan kecil agar adil, atau langsung hancur
+                            player.vy = player.jumpForce * 0.85;
+                            player.squashX = 1.22;
+                            player.squashY = 0.8;
+                        } else if (plat.type === 'spring') {
+                            // Kawah semburan api (Super Jump!)
+                            player.vy = player.springForce;
+                            player.squashX = 0.72;
+                            player.squashY = 1.32;
+                            audio.playSpringBoost();
+                            spawnBurstParticles(plat.x + plat.width / 2, plat.y, '#fef08a', '#f97316', 22);
+                        } else {
+                            // Pijakan batu kokoh / bergerak
+                            player.vy = player.jumpForce;
+                            player.squashX = 1.24;
+                            player.squashY = 0.78;
+                            audio.playJump();
+                            spawnBurstParticles(player.x + player.width / 2, plat.y, '#fb923c', '#ef4444', 8);
+                        }
+                    }
+                }
+
+                // Hapus pijakan yang sudah tenggelam ke lava bawah
+                if (plat.y > height + 30) {
+                    platforms.splice(i, 1);
+                }
+            }
+
+            // Generate pijakan baru di atas layar agar tidak pernah habis
+            let highestY = height;
+            platforms.forEach(p => {
+                if (p.y < highestY) highestY = p.y;
+            });
+
+            while (highestY > -60) {
+                const gap = Math.random() * 28 + 68;
+                const newY = highestY - gap;
+                platforms.push(createPlatform(newY));
+                highestY = newY;
+            }
+
+            // Update Rintangan Bola Api Terbang
+            spawnFireballEnemy();
+            for (let i = fireballs.length - 1; i >= 0; i--) {
+                const fb = fireballs[i];
+                fb.x += fb.vx;
+                fb.angle += 0.15;
+
+                // Cek tabrakan dengan pemain
+                const pCenterX = player.x + player.width / 2;
+                const pCenterY = player.y + player.height / 2;
+                const dist = Math.hypot(pCenterX - fb.x, pCenterY - fb.y);
+
+                if (dist < fb.radius + 16) {
+                    // Jika pemain menginjak dari atas, hancurkan bola api & memantul!
+                    if (player.vy > 0 && pCenterY < fb.y - 6) {
+                        player.vy = player.jumpForce * 1.1;
+                        audio.playSpringBoost();
+                        spawnBurstParticles(fb.x, fb.y, '#fde047', '#ef4444', 20);
+                        fireballs.splice(i, 1);
+                        continue;
+                    } else {
+                        triggerGameOver('Kamu terkena bola api neraka yang membara!');
+                        return;
+                    }
+                }
+
+                if (fb.x < -50 || fb.x > width + 50 || fb.y > height + 50) {
+                    fireballs.splice(i, 1);
+                }
+            }
+
+            // Cek Jatuh ke Lautan Lava di Bawah Layar
+            if (player.y + player.height > height - lavaHeight + 12) {
+                triggerGameOver('Kamu terjatuh ke dalam lautan lava mendidih!');
+            }
+        }
+
+        function triggerGameOver(reasonText) {
+            gameState = 'GAMEOVER';
+            audio.playGameOver();
+            spawnBurstParticles(player.x + player.width / 2, player.y + player.height / 2, '#fde047', '#dc2626', 35);
+
+            let isNewRecord = false;
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('infernoJump_highScore', highScore.toString());
+                hudHighScore.textContent = `${highScore} m`;
+                isNewRecord = true;
+            }
+
+            gameoverReason.textContent = reasonText;
+            finalScoreEl.textContent = `${score} m`;
+            finalHighScoreEl.textContent = `${highScore} m`;
+            newRecordBanner.classList.toggle('hidden', !isNewRecord);
+
+            gameoverOverlay.classList.remove('hidden');
+        }
+
+        // ============================================================================
+        // 8. RENDER VISUAL DUNIA API NERAKA (CANVAS DRAWING)
+        // ============================================================================
+        function drawInfernoBackground() {
+            // 1. Gradien Langit Gua Neraka (Merah Gelap pekat ke Oranye Menyala di bawah)
+            const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+            bgGrad.addColorStop(0, '#0f0202');
+            bgGrad.addColorStop(0.45, '#3b0707');
+            bgGrad.addColorStop(0.82, '#9a1b0e');
+            bgGrad.addColorStop(1, '#ea580c');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // 2. Cahaya Inti Magma di kejauhan (Radial Glow)
+            const coreGrad = ctx.createRadialGradient(width * 0.5, height * 0.85, 20, width * 0.5, height * 0.85, width * 0.85);
+            coreGrad.addColorStop(0, 'rgba(253, 224, 71, 0.32)');
+            coreGrad.addColorStop(0.5, 'rgba(239, 68, 68, 0.18)');
+            coreGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = coreGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // 3. Siluet Tebing Vulkanik & Stalaktit Tajam di Latar Belakang
+            ctx.fillStyle = 'rgba(18, 3, 3, 0.72)';
+            // Tebing Sisi Kiri
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            for (let y = 0; y <= height; y += 60) {
+                const jag = Math.sin(y * 0.03 + maxElevation * 0.002) * 18 + 24;
+                ctx.lineTo(jag, y);
+            }
+            ctx.lineTo(0, height);
+            ctx.closePath();
+            ctx.fill();
+
+            // Tebing Sisi Kanan
+            ctx.beginPath();
+            ctx.moveTo(width, 0);
+            for (let y = 0; y <= height; y += 60) {
+                const jag = Math.cos(y * 0.03 + maxElevation * 0.002) * 18 + 24;
+                ctx.lineTo(width - jag, y);
+            }
+            ctx.lineTo(width, height);
+            ctx.closePath();
+            ctx.fill();
+
+            // Stalaktit Atas
+            ctx.fillStyle = 'rgba(12, 2, 2, 0.85)';
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            stalactites.forEach(s => {
+                ctx.lineTo(s.x, s.topLen);
+                ctx.lineTo(s.x + (width / stalactites.length) * 0.5, 8);
+            });
+            ctx.lineTo(width, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            // 4. Partikel Bara Api Melayang (Embers)
+            embers.forEach(e => {
+                ctx.save();
+                ctx.globalAlpha = e.alpha;
+                ctx.fillStyle = e.color;
+                ctx.shadowColor = e.color;
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+        }
+
+        function drawPlatforms() {
+            platforms.forEach(plat => {
+                ctx.save();
+                if (plat.broken) {
+                    ctx.globalAlpha = Math.max(0, 1 - plat.breakAnim * 0.07);
+                }
+
+                if (plat.type === 'solid' || plat.type === 'moving') {
+                    // Batu Vulkanik Gelap dengan Urat Magma Menyala
+                    const rockGrad = ctx.createLinearGradient(plat.x, plat.y, plat.x, plat.y + plat.height);
+                    rockGrad.addColorStop(0, plat.type === 'moving' ? '#475569' : '#292524');
+                    rockGrad.addColorStop(1, '#0c0a09');
+
+                    ctx.fillStyle = rockGrad;
+                    ctx.beginPath();
+                    ctx.roundRect(plat.x, plat.y, plat.width, plat.height, 6);
+                    ctx.fill();
+
+                    // Lapisan kerak lava menyala di permukaan atas pijakan
+                    ctx.strokeStyle = plat.type === 'moving' ? '#38bdf8' : '#f97316';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(plat.x + 4, plat.y + 1.5);
+                    ctx.lineTo(plat.x + plat.width - 4, plat.y + 1.5);
+                    ctx.stroke();
+
+                    // Urat magma di dalam batu
+                    ctx.strokeStyle = plat.type === 'moving' ? 'rgba(56, 189, 248, 0.5)' : 'rgba(239, 68, 68, 0.65)';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.moveTo(plat.x + plat.width * 0.25, plat.y + 5);
+                    ctx.lineTo(plat.x + plat.width * 0.45, plat.y + 12);
+                    ctx.lineTo(plat.x + plat.width * 0.7, plat.y + 6);
+                    ctx.stroke();
+
+                } else if (plat.type === 'cracked') {
+                    // Pijakan Batu Rapuh (Cokelat kemerahan dengan garis retakan jelas)
+                    ctx.fillStyle = '#451a03';
+                    ctx.strokeStyle = '#fbbf24';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.roundRect(plat.x, plat.y, plat.width, plat.height, 5);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Pola retakan zig-zag di tengah
+                    ctx.strokeStyle = '#fef08a';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.moveTo(plat.x + plat.width * 0.35, plat.y);
+                    ctx.lineTo(plat.x + plat.width * 0.48, plat.y + 8);
+                    ctx.lineTo(plat.x + plat.width * 0.4, plat.y + plat.height);
+                    ctx.moveTo(plat.x + plat.width * 0.65, plat.y);
+                    ctx.lineTo(plat.x + plat.width * 0.58, plat.y + 10);
+                    ctx.stroke();
+
+                } else if (plat.type === 'spring') {
+                    // Kawah Semburan Api (Super Boost)
+                    ctx.fillStyle = '#1c1917';
+                    ctx.beginPath();
+                    ctx.roundRect(plat.x, plat.y + 4, plat.width, plat.height - 4, 5);
+                    ctx.fill();
+
+                    // Kubah magma menyala di tengah
+                    const pulse = Math.sin(Date.now() * 0.015) * 2;
+                    const boostGrad = ctx.createLinearGradient(plat.x, plat.y - 6, plat.x, plat.y + 8);
+                    boostGrad.addColorStop(0, '#fef08a');
+                    boostGrad.addColorStop(0.5, '#f97316');
+                    boostGrad.addColorStop(1, '#dc2626');
+
+                    ctx.fillStyle = boostGrad;
+                    ctx.shadowColor = '#f97316';
+                    ctx.shadowBlur = 12;
+                    ctx.beginPath();
+                    ctx.ellipse(plat.x + plat.width / 2, plat.y + 3, plat.width * 0.36, 7 + pulse, 0, Math.PI, 0);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            });
+        }
+
+        function drawFireballs() {
+            fireballs.forEach(fb => {
+                ctx.save();
+                ctx.translate(fb.x, fb.y);
+
+                // Ekor api memanjang berlawanan arah gerak
+                const tailDir = fb.vx > 0 ? -1 : 1;
+                const tailGrad = ctx.createLinearGradient(0, 0, tailDir * 38, 0);
+                tailGrad.addColorStop(0, 'rgba(249, 115, 22, 0.9)');
+                tailGrad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+                ctx.fillStyle = tailGrad;
+                ctx.beginPath();
+                ctx.moveTo(0, -fb.radius);
+                ctx.lineTo(tailDir * 38, 0);
+                ctx.lineTo(0, fb.radius);
+                ctx.closePath();
+                ctx.fill();
+
+                // Inti bola api berputar
+                ctx.rotate(fb.angle);
+                const ballGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, fb.radius);
+                ballGrad.addColorStop(0, '#fef9c3');
+                ballGrad.addColorStop(0.45, '#f97316');
+                ballGrad.addColorStop(1, '#b91c1c');
+
+                ctx.fillStyle = ballGrad;
+                ctx.shadowColor = '#ef4444';
+                ctx.shadowBlur = 14;
+                ctx.beginPath();
+                ctx.arc(0, 0, fb.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Duri api kecil berputar
+                ctx.fillStyle = '#fde047';
+                for (let a = 0; a < 4; a++) {
+                    ctx.rotate(Math.PI / 2);
+                    ctx.beginPath();
+                    ctx.moveTo(fb.radius - 2, -4);
+                    ctx.lineTo(fb.radius + 5, 0);
+                    ctx.lineTo(fb.radius - 2, 4);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            });
+        }
+
+        function drawBoilingLavaSea() {
+            const baseLavaY = height - lavaHeight;
+
+            // Cahaya pijar lava ke atas
+            const glowGrad = ctx.createLinearGradient(0, baseLavaY - 45, 0, height);
+            glowGrad.addColorStop(0, 'rgba(249, 115, 22, 0)');
+            glowGrad.addColorStop(1, 'rgba(239, 68, 68, 0.65)');
+            ctx.fillStyle = glowGrad;
+            ctx.fillRect(0, baseLavaY - 45, width, lavaHeight + 45);
+
+            // Gelombang Lava Utama
+            const lavaGrad = ctx.createLinearGradient(0, baseLavaY, 0, height);
+            lavaGrad.addColorStop(0, '#fef08a');
+            lavaGrad.addColorStop(0.2, '#f97316');
+            lavaGrad.addColorStop(0.6, '#dc2626');
+            lavaGrad.addColorStop(1, '#7f1d1d');
+
+            ctx.fillStyle = lavaGrad;
+            ctx.beginPath();
+            ctx.moveTo(0, height);
+            for (let x = 0; x <= width; x += 12) {
+                const wave = Math.sin(x * 0.03 + lavaWaveOffset) * 6 + Math.cos(x * 0.07 - lavaWaveOffset * 1.4) * 3;
+                ctx.lineTo(x, baseLavaY + wave);
+            }
+            ctx.lineTo(width, height);
+            ctx.closePath();
+            ctx.fill();
+
+            // Gelembung lava mendidih di permukaan
+            ctx.fillStyle = '#fef08a';
+            for (let i = 0; i < 6; i++) {
+                const bx = ((i * 83 + lavaWaveOffset * 15) % width);
+                const bubbleCycle = (lavaWaveOffset * 1.5 + i) % (Math.PI);
+                const br = Math.sin(bubbleCycle) * 5;
+                if (br > 0.5) {
+                    ctx.beginPath();
+                    ctx.arc(bx, baseLavaY + 6 - br * 0.5, br, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+
+        function drawParticles() {
+            particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = 6;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+        }
+
+        function drawFrame() {
+            ctx.clearRect(0, 0, width, height);
+
+            drawInfernoBackground();
+            drawPlatforms();
+            drawFireballs();
+            drawParticles();
+
+            if (gameState === 'PLAYING') {
+                drawDemonCharacter(
+                    ctx,
+                    player.x,
+                    player.y,
+                    player.width,
+                    player.height,
+                    player.vx,
+                    player.vy,
+                    player.squashX,
+                    player.squashY
+                );
+            }
+
+            drawBoilingLavaSea();
+        }
+
+        // ============================================================================
+        // 9. GAME LOOP UTAMA
+        // ============================================================================
+        function gameLoop() {
+            updateGame();
+            drawFrame();
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function startNewGame() {
+            audio.init();
+            startOverlay.classList.add('hidden');
+            gameoverOverlay.classList.add('hidden');
+            initGameEntities();
+            gameState = 'PLAYING';
+            audio.playJump();
+        }
+
+        // ============================================================================
+        // 10. EVENT LISTENERS (KEYBOARD & LAYAR SENTUH)
+        // ============================================================================
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                keys.left = true;
+                document.getElementById('btn-left').classList.add('pressed');
+            }
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                keys.right = true;
+                document.getElementById('btn-right').classList.add('pressed');
+            }
+            if (e.code === 'Space' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+                if (gameState === 'PLAYING') {
+                    triggerAirFireBoost();
+                } else if (gameState === 'START' || gameState === 'GAMEOVER') {
+                    startNewGame();
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                keys.left = false;
+                document.getElementById('btn-left').classList.remove('pressed');
+            }
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                keys.right = false;
+                document.getElementById('btn-right').classList.remove('pressed');
+            }
+        });
+
+        // Kontrol Sentuh & Mouse pada Tombol Layar
+        function bindHoldButton(btnId, dirKey) {
+            const btn = document.getElementById(btnId);
+            const startHold = (e) => {
+                e.preventDefault();
+                keys[dirKey] = true;
+                btn.classList.add('pressed');
+            };
+            const endHold = (e) => {
+                e.preventDefault();
+                keys[dirKey] = false;
+                btn.classList.remove('pressed');
+            };
+
+            btn.addEventListener('touchstart', startHold, { passive: false });
+            btn.addEventListener('touchend', endHold, { passive: false });
+            btn.addEventListener('touchcancel', endHold, { passive: false });
+            btn.addEventListener('mousedown', startHold);
+            btn.addEventListener('mouseup', endHold);
+            btn.addEventListener('mouseleave', endHold);
+        }
+
+        bindHoldButton('btn-left', 'left');
+        bindHoldButton('btn-right', 'right');
+
+        const btnBoost = document.getElementById('btn-boost');
+        btnBoost.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            triggerAirFireBoost();
+        }, { passive: false });
+        btnBoost.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            triggerAirFireBoost();
+        });
+
+        // Tombol Mulai, Main Lagi, & Mute
+        document.getElementById('btn-start-game').addEventListener('click', startNewGame);
+        document.getElementById('btn-restart-game').addEventListener('click', startNewGame);
+
+        document.getElementById('btn-mute').addEventListener('click', () => {
+            audio.muted = !audio.muted;
+            document.getElementById('icon-sound-on').classList.toggle('hidden', audio.muted);
+            document.getElementById('icon-sound-off').classList.toggle('hidden', !audio.muted);
+        });
+
+        // Jalankan saat halaman dimuat
+        window.addEventListener('resize', resizeCanvas);
+        window.onload = function () {
+            hudHighScore.textContent = `${highScore} m`;
+            resizeCanvas();
+            renderPreviewCharacter();
+            gameLoop();
+        };
+    </script>
+</body>
+</html>
+```
